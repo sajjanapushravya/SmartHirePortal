@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HR Dashboard - Smart Hire</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .navbar {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 18px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .container { 
+      max-width: 1200px; 
+      margin: 40px auto; 
+      padding: 0 20px; 
+      flex: 1; 
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+      margin-bottom: 25px;
+    }
+    .applications-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 25px;
+    }
+    .app-card {
+      background: white;
+      border-radius: 16px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      transition: all 0.3s;
+    }
+    .app-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.12);
+    }
+    .status-badge {
+      padding: 8px 18px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .Pending { background: #fff3cd; color: #856404; }
+    .Selected { background: #d4edda; color: #155724; }
+    .Rejected { background: #f8d7da; color: #721c24; }
+    footer {
+      background: #2c3e50;
+      color: #bdc3c7;
+      text-align: center;
+      padding: 25px 20px;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 5px 3px;
+    }
+    .btn-view { background: #17a2b8; color: white; }
+    .btn-select { background: #28a745; color: white; }
+    .btn-reject { background: #dc3545; color: white; }
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333;
+      color: white;
+      padding: 15px 25px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      display: none;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h2>Smart Hire - HR Dashboard</h2>
+    <div>
+      <span id="hrName" style="margin-right:20px; font-weight:500;"></span>
+      <button onclick="logout()" style="background:rgba(255,255,255,0.2); color:white; border:none; padding:10px 18px; border-radius:8px;">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="header">
+      <h1>All Applications</h1>
+      <div><strong>Total: </strong><span id="totalCount">0</span></div>
+    </div>
+
+    <div id="applicationsGrid" class="applications-grid"></div>
+
+    <div id="noApplications" class="card" style="text-align:center; display:none;">
+      <h2>No applications yet</h2>
+      <p style="color:#666; margin-top:10px;">Applications submitted by candidates will appear here.</p>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 24951A1297 Shravya 2026 HR Operations Manager</p>
+    <p>All rights reserved</p>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentUser = null;
+
+    function checkAuth() {
+      const data = localStorage.getItem('currentUser');
+      if (!data) return window.location.href = 'login.html';
+
+      currentUser = JSON.parse(data);
+      if (currentUser.role !== 'hr') {
+        alert("Access Denied! This page is only for HR.");
+        window.location.href = 'login.html';
+        return;
+      }
+
+      document.getElementById('hrName').textContent = currentUser.fullName;
+      loadApplications();
+    }
+
+    function loadApplications() {
+      const applications = JSON.parse(localStorage.getItem('applications')) || [];
+      const grid = document.getElementById('applicationsGrid');
+      const noApp = document.getElementById('noApplications');
+      grid.innerHTML = '';
+
+      if (applications.length === 0) {
+        noApp.style.display = 'block';
+        document.getElementById('totalCount').textContent = 0;
+        return;
+      }
+
+      noApp.style.display = 'none';
+      document.getElementById('totalCount').textContent = applications.length;
+
+      applications.forEach((app, index) => {
+        const card = document.createElement('div');
+        card.className = 'app-card';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h3>${app.fullName}</h3>
+            <span class="status-badge ${app.status}">${app.status}</span>
+          </div>
+          <div class="info-row"><i class="fas fa-envelope"></i> ${app.email}</div>
+          <div class="info-row"><i class="fas fa-briefcase"></i> <strong>Opportunity ID:</strong> ${app.opportunityId}</div>
+          <div class="info-row"><i class="fas fa-calendar"></i> Applied: ${new Date(app.appliedDate).toLocaleDateString()}</div>
+
+          <button class="btn btn-view" onclick="viewResume(${index})" style="width:100%; margin:15px 0;">
+            <i class="fas fa-file-pdf"></i> View Resume
+          </button>
+
+          <div style="display:flex; gap:10px;">
+            ${app.status === 'Pending' ? `
+              <button class="btn btn-select" onclick="updateStatus(${index}, 'Selected')" style="flex:1;">Select</button>
+              <button class="btn btn-reject" onclick="updateStatus(${index}, 'Rejected')" style="flex:1;">Reject</button>
+            ` : `
+              <button class="btn" style="flex:1; background:#6c757d; color:white; cursor:default;" disabled>${app.status}</button>
+            `}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function viewResume(index) {
+      const applications = JSON.parse(localStorage.getItem('applications')) || [];
+      const app = applications[index];
+      if (app && app.resumeBase64) {
+        const newTab = window.open();
+        newTab.document.write(`<iframe src="${app.resumeBase64}" style="width:100%;height:100vh;border:none;"></iframe>`);
+      }
+    }
+
+    function updateStatus(index, newStatus) {
+      if (!confirm(`Mark this candidate as "${newStatus}"?`)) return;
+
+      let applications = JSON.parse(localStorage.getItem('applications')) || [];
+      applications[index].status = newStatus;
+      localStorage.setItem('applications', JSON.stringify(applications));
+
+      loadApplications();
+      showToast(`Candidate ${newStatus.toLowerCase()} successfully!`);
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.style.display = "block";
+      setTimeout(() => toast.style.display = "none", 3000);
+    }
+
+    function logout() {
+      if (confirm("Are you sure you want to logout?")) {
+        localStorage.removeItem('currentUser');
+        window.location.href = 'login.html';
+      }
+    }
+
+    window.onload = checkAuth;
+  </script>
+</body>
+</html>

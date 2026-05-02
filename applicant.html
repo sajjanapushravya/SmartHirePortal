@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Applicant Dashboard - Smart Hire</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .navbar {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 18px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .container { 
+      max-width: 900px; 
+      margin: 40px auto; 
+      padding: 0 20px; 
+      flex: 1; 
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 35px;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+      margin-bottom: 30px;
+    }
+    .file-upload {
+      border: 3px dashed #667eea;
+      padding: 50px 20px;
+      border-radius: 15px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .file-upload:hover { background: #f8f9ff; }
+    footer {
+      background: #2c3e50;
+      color: #bdc3c7;
+      text-align: center;
+      padding: 25px 20px;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 14px 30px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { 
+      background: linear-gradient(135deg, #667eea, #764ba2); 
+      color: white; 
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h2>Smart Hire</h2>
+    <div>
+      <span id="userName" style="margin-right:20px; font-weight:500;"></span>
+      <button onclick="logout()" style="background:rgba(255,255,255,0.2); color:white; border:none; padding:10px 18px; border-radius:8px;">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h1>Welcome, <span id="welcomeName"></span>!</h1>
+    </div>
+
+    <!-- Status Section -->
+    <div id="statusSection" class="card" style="display:none;">
+      <h2>Application Status</h2>
+      <p><strong>Opportunity ID:</strong> <span id="oppId"></span></p>
+      <span id="statusBadge" class="status-badge"></span>
+      <div id="statusMessage" style="margin:25px 0; font-size:17px; line-height:1.6;"></div>
+      <button onclick="viewResume()" class="btn btn-primary">View Resume</button>
+    </div>
+
+    <!-- Application Form -->
+    <div id="formSection" class="card">
+      <h2>Submit Application</h2>
+      <form id="appForm">
+        <input type="text" id="fullName" readonly style="width:100%; padding:12px; margin-bottom:15px;"><br>
+        <input type="email" id="email" readonly style="width:100%; padding:12px; margin-bottom:15px;"><br>
+        <input type="text" id="opportunityId" placeholder="Opportunity ID (e.g. JOB2026-045)" required style="width:100%; padding:12px; margin-bottom:15px;"><br>
+        
+        <div class="file-upload" id="dropZone">
+          <i class="fas fa-cloud-upload-alt" style="font-size:45px; color:#667eea;"></i>
+          <p>Click or drag resume here (PDF, DOC, DOCX)</p>
+          <input type="file" id="resume" accept=".pdf,.doc,.docx" hidden>
+        </div>
+        <div id="filePreview" style="margin-top:10px; display:none; font-weight:500;"></div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:25px;">Submit Application</button>
+      </form>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 24951A1297 Shravya 2026 HR Operations Manager</p>
+    <p>All rights reserved</p>
+  </footer>
+
+  <script>
+    let currentUser = null;
+    let userApp = null;
+    let resumeBase64 = null;
+
+    function checkAuth() {
+      const data = localStorage.getItem('currentUser');
+      if (!data) return window.location.href = 'login.html';
+
+      currentUser = JSON.parse(data);
+      if (currentUser.role !== 'applicant') {
+        alert("Access Denied! This page is for Applicants only.");
+        window.location.href = 'login.html';
+      }
+
+      document.getElementById('userName').textContent = currentUser.fullName;
+      document.getElementById('welcomeName').textContent = currentUser.fullName.split(' ')[0];
+      document.getElementById('fullName').value = currentUser.fullName;
+      document.getElementById('email').value = currentUser.email;
+
+      loadUserApplication();
+    }
+
+    function loadUserApplication() {
+      const apps = JSON.parse(localStorage.getItem('applications')) || [];
+      userApp = apps.find(a => a.email === currentUser.email);
+
+      if (userApp) {
+        document.getElementById('formSection').style.display = 'none';
+        document.getElementById('statusSection').style.display = 'block';
+        showStatus();
+      }
+    }
+
+    function showStatus() {
+      document.getElementById('oppId').textContent = userApp.opportunityId;
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = userApp.status;
+      badge.style.background = userApp.status === 'Selected' ? '#d4edda' : userApp.status === 'Rejected' ? '#f8d7da' : '#fff3cd';
+      badge.style.color = userApp.status === 'Selected' ? '#155724' : userApp.status === 'Rejected' ? '#721c24' : '#856404';
+
+      let msg = "";
+      if (userApp.status === "Pending") msg = "Your application is under review.";
+      else if (userApp.status === "Selected") msg = "Congratulations! You have been selected.<br>You need to visit the office for further process.";
+      else if (userApp.status === "Rejected") msg = "We regret to inform you that you are not selected.";
+
+      document.getElementById('statusMessage').innerHTML = msg;
+    }
+
+    function viewResume() {
+      if (userApp && userApp.resumeBase64) {
+        const win = window.open();
+        win.document.write(`<iframe src="${userApp.resumeBase64}" style="width:100%;height:100vh;border:none;"></iframe>`);
+      }
+    }
+
+    // File Upload
+    document.getElementById('dropZone').addEventListener('click', () => document.getElementById('resume').click());
+    document.getElementById('resume').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        document.getElementById('filePreview').innerHTML = `Selected: <strong>${file.name}</strong>`;
+        document.getElementById('filePreview').style.display = 'block';
+
+        const reader = new FileReader();
+        reader.onload = () => resumeBase64 = reader.result;
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Form Submit
+    document.getElementById('appForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const oppId = document.getElementById('opportunityId').value.trim();
+      if (!oppId || !resumeBase64) return alert("Please fill all fields and upload resume");
+
+      const apps = JSON.parse(localStorage.getItem('applications')) || [];
+      apps.push({
+        id: Date.now(),
+        fullName: currentUser.fullName,
+        email: currentUser.email,
+        opportunityId: oppId,
+        resumeBase64: resumeBase64,
+        status: "Pending",
+        appliedDate: new Date().toISOString()
+      });
+
+      localStorage.setItem('applications', JSON.stringify(apps));
+      alert("Application submitted successfully!");
+      location.reload();
+    });
+
+    function logout() {
+      if (confirm("Are you sure you want to logout?")) {
+        localStorage.removeItem('currentUser');
+        window.location.href = 'login.html';
+      }
+    }
+
+    window.onload = checkAuth;
+  </script>
+</body>
+</html>
